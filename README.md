@@ -1,24 +1,40 @@
-# 欧卡电台 · ETS2 Radio for Mac
+# 欧卡电台 · ETS2 Radio
 
-在《欧洲卡车模拟 2》的收音机里听中文新闻、地方交通和英语广播。适用于 macOS，支持 CrossOver 常用文稿目录，也可以指定原生 Mac 版的电台清单。
+在《欧洲卡车模拟 2》里听新闻、交通和英语广播。首次安装保留原清单，之后可直接在游戏里选台，无需每次手动打开终端。
 
-**[下载最新版 ZIP](https://github.com/0731Shayne/ets2-radio-mac/releases/latest/download/ets2-radio-mac.zip)** · [版本记录](https://github.com/0731Shayne/ets2-radio-mac/releases) · [查看源码](./欧卡电台稳定版.command)
+**[Windows 10/11 x64 下载](https://github.com/0731Shayne/ets2-radio-mac/releases/latest/download/ets2-radio-windows-x64.zip)** · **[Mac / CrossOver 下载](https://github.com/0731Shayne/ets2-radio-mac/releases/latest/download/ets2-radio-mac.zip)** · [所有版本](https://github.com/0731Shayne/ets2-radio-mac/releases)
 
-## 第一次使用
+> **在 Mac 上用 CrossOver 玩 Windows 版欧卡？** 下载 Mac 包。两种安装包任选其一。仓库沿用最初的名称，频道和转码逻辑由两版共用。
 
-1. 准备 Python 3.11 或更新版本、带 `libmp3lame` 的 FFmpeg。已装 [Homebrew](https://brew.sh/) 的用户可以运行 `brew install python ffmpeg`。
-2. 解压下载包，把三个 `.command` 文件放在同一个文件夹。首次玩游戏、还没有电台清单时，先进入游戏的收音机页面生成清单，然后正常退出游戏。
-3. 游戏关闭时，运行 **安装电台.command**。如果同时找到两份清单，请按提示选择。安装器会先备份，只添加缺少的频道，保留已有电台和收藏状态。
-4. 运行 **欧卡电台稳定版.command**。看到「电台已就绪」后保持这个终端窗口打开，进入游戏，打开收音机的收藏列表，选择名称带「本地」的频道。首次选台或切台后请留出缓冲时间。
-5. 停止收听后，在终端按 **Control + C** 退出。下次收听只需要执行第 4 步。
+## 首次使用
 
-这些是未签名的脚本。运行前请查看源码。如果偏好终端，进入解压后的目录，按顺序运行以下命令。
+先在游戏中打开收音机。如果没有电台清单，先让游戏生成清单，再正常退出游戏。解压对应系统的 ZIP，保留整个文件夹。
 
-```sh
-/bin/sh ./欧卡电台稳定版.command --check
-/bin/sh ./安装电台.command
-/bin/sh ./欧卡电台稳定版.command
-```
+### Windows
+
+1. 将解压目录放到固定位置，打开 **ETS2Radio.exe**。发布包包含 Python 运行环境，无需另外安装 Python。程序未签名，运行前可在发布页校验下载包。
+2. 如果提示缺少 FFmpeg，可点 **安装 FFmpeg**，确认后通过 WinGet 安装 `Gyan.FFmpeg`。也可从 [FFmpeg 下载页](https://ffmpeg.org/download.html)选择带 MP3 编码器的 Windows 构建，将 `ffmpeg.exe` 放在 `ETS2Radio.exe` 旁，重新打开应用。FFmpeg 未打包分发。
+3. 检查清单路径，点 **安装 / 更新频道**。安装后电台会自动启动。若提示找不到清单，可自行选择游戏实际使用的 `live_streams.sii`。
+4. 希望以后直接选台，勾选 **随 Windows 登录启动电台并最小化**。这是可选项，只在当前用户的启动文件夹添加快捷方式，取消勾选即可移除。若移动或删除程序，请先取消勾选。
+5. 保持窗口最小化即可游戏。关闭窗口会停止本次服务。未开启随登录启动时，下次打开程序后点 **启动电台**。
+
+### macOS / CrossOver
+
+需要 Python 3.11 或更新版本和带 `libmp3lame` 的 FFmpeg。已安装 [Homebrew](https://brew.sh/) 的用户可运行 `brew install python ffmpeg`。
+
+1. 双击 **安装电台.command**。如果找到两份清单，按提示选 CrossOver 或原生 Mac。已使用旧版的玩家可以跳过这一步。
+2. 选一种方式收听。
+   - **按需启动**　先关闭手动版，再运行一次 **启用按需启动.command**。脚本会安装当前用户的 LaunchAgent，并检查本机端口。之后可以关闭终端。系统保留本机端口，收到播放器请求后唤醒转码工具。所有连接断开约 45 秒后工具退出，下一次请求会再唤醒它。
+   - **手动启动**　运行 **欧卡电台稳定版.command**，保持终端打开，结束时按 **Control + C**。
+3. 运行 **停用按需启动.command** 可移除本工具安装的 LaunchAgent 和后台脚本，保留游戏电台清单。安装新版本或更换 Python、FFmpeg 位置后，可再次运行启用脚本。
+
+Mac 按需启动只使用当前用户的 `~/Library/LaunchAgents/io.github.0731shayne.ets2-radio.plist` 和 `~/Library/Application Support/ETS2Radio/radio.py`。若系统提示后台项目，请核对名称和路径。文件为未签名脚本，运行前可查看源码。请勿单独移动启动器，需保留同目录的 Python 文件。
+
+## 在游戏里收听
+
+打开游戏收音机的收藏列表，选名称带「本地」的频道，等待缓冲。首次安装后，正常收听不需要打开模组管理器。
+
+**为什么不做成 .scs？** 普通模组通过[游戏的模组管理器](https://modding.scssoft.com/wiki/Documentation/Engine/Mod_manager)挂载资源。本工具需要在播放器和网络直播之间做实时转码、缓冲和断流重试，单靠挂载资源无法启动这套程序。工具不往游戏里注入 DLL，也不占用模组加载顺序。
 
 ## 38 个频道
 
@@ -43,10 +59,11 @@
 
 | 目标 | 电台文件 |
 | --- | --- |
+| Windows | 系统“文档”目录下的 `Euro Truck Simulator 2/live_streams.sii`，包括已重定向的目录 |
 | `crossover` | `~/Documents/Euro Truck Simulator 2/live_streams.sii` |
 | `mac` | `~/Library/Application Support/Euro Truck Simulator 2/live_streams.sii` |
 
-若容器未映射到 Mac 的文稿目录，请指定实际使用的 `live_streams.sii`。下面各行是可单独使用的示例。
+若容器未映射到 Mac 的文稿目录，请指定实际使用的 `live_streams.sii`。Windows 版使用“选择文件”按钮。下面各行是 Mac 版可单独使用的示例。
 
 ```sh
 /bin/sh ./安装电台.command --target crossover
@@ -57,15 +74,18 @@
 
 重复安装会跳过相同的本机频道地址。若游戏更新电台列表后频道消失，退出游戏并再次运行安装器。程序只处理电台清单，不修改游戏存档、模组和画质设置。
 
-**恢复电台.command** 用同目录的 `live_streams.sii.ets2-radio.bak` 恢复上次实际添加频道前的清单。如果安装后改过收藏、游戏重写了清单或新增了其他电台，自动恢复可能会停止。请先另存当前清单，再与备份比对，避免丢失改动。更早的备份可能带有额外的文件名后缀。
+Windows 的“恢复备份”和 Mac 的 **恢复电台.command** 都用同目录的 `live_streams.sii.ets2-radio.bak` 恢复上次实际添加频道前的清单。如果安装后改过收藏、游戏重写了清单或新增了其他电台，自动恢复可能会停止。请先另存当前清单，再与备份比对，避免丢失改动。更早的备份可能带有额外的文件名后缀。
 
 ## 常见问题
 
-- **提示端口占用**　检查是否已打开一个电台终端。每次只运行一个启动器。
-- **有电台但没有声音**　先确认终端显示「电台已就绪」，选台后观察是否出现「缓冲就绪」。如果持续重试，先换台，检查本机网络或电台的官方播放器。
-- **看不到新台**　确认使用了正确的清单，并清除游戏里的语言或类别筛选。运行 `/bin/sh ./欧卡电台稳定版.command --list` 查看内置频道。
+- **提示端口占用**　每台电脑只开一个播放器。Mac 按需启动模式会由系统保留端口，先停用它才能打开手动版。
+- **有电台但没有声音**　手动版先确认窗口显示「电台已就绪」。Mac 按需模式可重新运行启用脚本检查本地服务。如果持续重试，先换台，检查本机网络或电台的官方播放器。
+- **看不到新台**　确认使用了正确的清单，并清除游戏里的语言或类别筛选。Mac 手动版可运行 `/bin/sh ./欧卡电台稳定版.command --list` 查看内置频道。
 - **反馈问题**　请提供台名、系统版本和终端里不含个人信息的报错。无需上传整份游戏清单、存档或直播链接。
 
 ## 开发与验证
 
 从源码仓库运行 `python3 -B -m unittest -v test_radio.py`。测试使用模拟电台和临时清单，覆盖重复安装、收藏保护、备份恢复、断流静音和按需转码。`--check` 只在本机检查 MP3 编码器并报告频道数。两种检查都不能替代实际网络和游戏内的收听测试。
+
+
+Windows 源码入口是 `windows_app.py`，使用带 Tk 的 Python 3.11+。可运行 `python -m PyInstaller --windowed --onedir --noupx --name ETS2Radio windows_app.py`。登录启动选项仅在打包版中启用。仓库的手动构建流程使用 GitHub 托管的 Windows 和 macOS 运行器，测试期间只使用本地模拟音频，不录制节目。

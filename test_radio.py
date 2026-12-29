@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import urlparse
 
-radio = runpy.run_path(str(Path(__file__).resolve().with_name("欧卡电台稳定版.command")))
+radio = runpy.run_path(str(Path(__file__).resolve().with_name("radio.py")))
 ctx = radio["client"].__globals__
 streams = radio["STATIONS"]
 merge = radio["merge"]

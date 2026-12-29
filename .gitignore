@@ -12,3 +12,7 @@ live_streams.sii*
 *.bak
 *.bak.*
 .ets2-radio-*
+
+build/
+dist/
+*.spec

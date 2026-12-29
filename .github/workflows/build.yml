@@ -1,0 +1,57 @@
+name: Desktop radio check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    env:
+      PYTHONUTF8: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare local test encoder
+        shell: bash
+        run: |
+          python -m pip install imageio-ffmpeg==0.6.0
+          python - <<'PY'
+          from pathlib import Path
+          import os, shutil, imageio_ffmpeg
+          base = Path(os.environ["RUNNER_TEMP"]) / "encoder"
+          base.mkdir()
+          shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), base / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg"))
+          with open(os.environ["GITHUB_PATH"], "a") as f:
+              print(base, file=f)
+          PY
+      - name: Test catalog and encoder
+        run: |
+          python -B -m unittest -v test_radio
+          python -B radio.py --check
+      - name: Build Windows desktop application
+        if: runner.os == 'Windows'
+        run: |
+          python -m pip install pyinstaller==6.16.0
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --noupx --name ETS2Radio windows_app.py
+      - name: Test packaged app and local relay without streaming
+        run: python -B ci_check.py
+      - name: Archive portable Windows application
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ETS2Radio-win64
+          path: dist/ETS2Radio/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 5
