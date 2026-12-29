@@ -87,9 +87,6 @@ def windows(folder):
     shutil.copyfile(imageio_ffmpeg.get_ffmpeg_exe(), exe.with_name("ffmpeg.exe"))
     assert not list((ROOT / "dist").rglob("ffmpeg.exe"))
     link = folder / gui.SHORTCUT
-    gui.set_login(True, link, exe)
-    gui.set_login(False, link, exe)
-    assert not link.exists()
     user = ctypes.windll.user32
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     proc = subprocess.Popen([str(exe), "--autostart"], cwd=folder)
@@ -125,6 +122,10 @@ def windows(folder):
         if proc.poll() is None:
             proc.terminate()
             proc.wait(timeout=8)
+    gui.set_login(True, link, exe)
+    gui.set_login(True, link, exe)
+    gui.set_login(False, link, exe)
+    assert not link.exists()
     print("Windows portable GUI, temporary shortcut, and shutdown OK")
 
 

@@ -24,29 +24,28 @@ def set_login(enable, link, executable):
     """Use a visible, user-owned shortcut. Never write to the registry or all-users Startup."""
     if link.name != SHORTCUT or link.is_symlink():
         raise ValueError("快捷方式路径无效。")
-    # Arguments are passed as data so shell metacharacters in paths are harmless.
-    env = dict(os.environ, RADIO_LINK=str(link), RADIO_EXE=str(executable),
-               RADIO_MODE="on" if enable else "off")
-    command = r"""
-$ErrorActionPreference = 'Stop'
-$tag = 'ETS2 Radio - start minimized (0731Shayne)'
-$shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut($env:RADIO_LINK)
-$exists = Test-Path -LiteralPath $env:RADIO_LINK
-if ($exists -and $link.Description -ne $tag) { throw 'Shortcut name in use' }
-if ($env:RADIO_MODE -eq 'on') {
-    $link.TargetPath = $env:RADIO_EXE
-    $link.WorkingDirectory = Split-Path -LiteralPath $env:RADIO_EXE
-    $link.Arguments = '--autostart'
-    $link.Description = $tag
-    $link.Save()
-} elseif ($exists) {
-    Remove-Item -LiteralPath $env:RADIO_LINK
-}
-"""
-    exe = radio.SYSTEM / "WindowsPowerShell/v1.0/powershell.exe"
-    subprocess.run([str(exe), "-NoProfile", "-NonInteractive", "-Command", command],
-                   env=env, timeout=15, capture_output=True, check=True, **radio.PROC)
+    import pythoncom
+    from win32com.shell import shell
+
+    description = "ETS2 Radio - start minimized (0731Shayne)"
+    try:
+        shortcut = pythoncom.CoCreateInstance(shell.CLSID_ShellLink, None,
+                                              pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLink)
+        saved = shortcut.QueryInterface(pythoncom.IID_IPersistFile)
+        if link.exists():
+            saved.Load(str(link))
+            if shortcut.GetDescription() != description:
+                raise ValueError("启动目录下的同名文件来自其他应用。")
+        if enable:
+            shortcut.SetPath(str(executable))
+            shortcut.SetWorkingDirectory(str(executable.parent))
+            shortcut.SetArguments("--autostart")
+            shortcut.SetDescription(description)
+            saved.Save(str(link), True)
+        else:
+            link.unlink(missing_ok=True)
+    except pythoncom.com_error as exc:
+        raise OSError("无法写入当前用户的启动文件夹。") from exc
     if link.exists() != enable:
         raise OSError("登录启动设置未生效。")
 

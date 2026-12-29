@@ -41,6 +41,16 @@ def launch(*args, check=True):
     return r.returncode == 0
 
 
+def unload(service):
+    # bootout can return before the last tracked process has left the domain.
+    launch("bootout", service)
+    for _ in range(100):
+        if not launch("print", service, check=False):
+            return
+        time.sleep(0.15)
+    raise RuntimeError("系统尚未释放本机电台服务，请稍后再试。")
+
+
 def write(path, data):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
@@ -80,7 +90,7 @@ def configure(enable):
         raise ValueError("检测到同名文件或服务，未修改。请先检查 ETS2Radio 目录。")
     if not enable:
         if active:
-            launch("bootout", service)
+            unload(service)
         plist.unlink(missing_ok=True)
         core.unlink(missing_ok=True)
         with contextlib.suppress(OSError):
@@ -105,8 +115,7 @@ def configure(enable):
         except OSError as exc:
             raise ValueError("请先停止手动版电台，再启用按需启动。") from exc
     if active:
-        launch("bootout", service)
-        time.sleep(0.6)
+        unload(service)
     started = False
     try:
         write(core, SOURCE.read_bytes())
@@ -115,7 +124,7 @@ def configure(enable):
         probe()
     except BaseException:
         if started:
-            launch("bootout", service, check=False)
+            unload(service)
         for p, data in old.items():
             if data is None:
                 p.unlink(missing_ok=True)

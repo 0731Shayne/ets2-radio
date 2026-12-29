@@ -42,8 +42,9 @@ jobs:
       - name: Build Windows desktop application
         if: runner.os == 'Windows'
         run: |
-          python -m pip install pyinstaller==6.16.0
+          python -m pip install pyinstaller==6.16.0 pywin32==311
           python -m PyInstaller --noconfirm --clean --windowed --onedir --noupx --name ETS2Radio windows_app.py
+          python -B windows_notices.py
       - name: Test packaged app and local relay without streaming
         run: python -B ci_check.py
       - name: Archive portable Windows application

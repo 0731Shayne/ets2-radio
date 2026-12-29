@@ -88,4 +88,4 @@ Windows 的“恢复备份”和 Mac 的 **恢复电台.command** 都用同目�
 从源码仓库运行 `python3 -B -m unittest -v test_radio.py`。测试使用模拟电台和临时清单，覆盖重复安装、收藏保护、备份恢复、断流静音和按需转码。`--check` 只在本机检查 MP3 编码器并报告频道数。两种检查都不能替代实际网络和游戏内的收听测试。
 
 
-Windows 源码入口是 `windows_app.py`，使用带 Tk 的 Python 3.11+。可运行 `python -m PyInstaller --windowed --onedir --noupx --name ETS2Radio windows_app.py`。登录启动选项仅在打包版中启用。仓库的手动构建流程使用 GitHub 托管的 Windows 和 macOS 运行器，测试期间只使用本地模拟音频，不录制节目。
+Windows 源码入口是 `windows_app.py`，使用带 Tk 的 Python 3.11+。先安装 `python -m pip install pyinstaller==6.16.0 pywin32==311`，再运行 `python -m PyInstaller --windowed --onedir --noupx --name ETS2Radio windows_app.py`。登录启动选项仅在打包版中启用。仓库的手动构建流程使用 GitHub 托管的 Windows 和 macOS 运行器，测试期间只使用本地模拟音频，不录制节目。
