@@ -1,16 +1,40 @@
 # 欧卡电台 · ETS2 Radio
 
-在《欧洲卡车模拟 2》里听新闻、交通和英语广播。首次安装保留原清单，之后可直接在游戏里选台，无需每次手动打开终端。
+在《欧洲卡车模拟 2》里听新闻、交通和英语广播。保留已有电台和收藏。Mac 版和 Windows 图形版提供自动启动选项，Windows 也可直接运行源码。
 
-**[Windows 10/11 x64 下载](https://github.com/0731Shayne/ets2-radio-mac/releases/latest/download/ets2-radio-windows-x64.zip)** · **[Mac / CrossOver 下载](https://github.com/0731Shayne/ets2-radio-mac/releases/latest/download/ets2-radio-mac.zip)** · [所有版本](https://github.com/0731Shayne/ets2-radio-mac/releases)
+**[Windows 终端版 · 无打包 EXE](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-windows-cli.zip)** · **[Windows 图形版 · x64](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-windows-x64.zip)** · **[Mac / CrossOver 下载](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-mac.zip)** · [所有版本](https://github.com/0731Shayne/ets2-radio/releases)
 
-> **在 Mac 上用 CrossOver 玩 Windows 版欧卡？** 下载 Mac 包。两种安装包任选其一。仓库沿用最初的名称，频道和转码逻辑由两版共用。
+> **在 Mac 上用 CrossOver 玩 Windows 版欧卡？** 下载 Mac 包。三个包任选其一，都使用相同的 38 个频道与本机端口。
 
 ## 首次使用
 
 先在游戏中打开收音机。如果没有电台清单，先让游戏生成清单，再正常退出游戏。解压对应系统的 ZIP，保留整个文件夹。
 
-### Windows
+### Windows 终端版
+
+**无需下载 ETS2Radio.exe**。此包只有 Python 源码、可选的 Windows 命令文件和说明。需要已安装 Python 3.11+、带 libmp3lame 的 FFmpeg 和 Windows 自带的 curl。请确保能在终端使用 `python` 和 `ffmpeg`。Python 和 FFmpeg 本身是系统上独立安装的程序。
+
+1. 退出游戏，解压到普通文件夹，双击 `install.cmd`。这一步只需做一次。
+2. 双击 `radio.cmd`，保持终端窗口开启，进入收音机选台。停止收听后，在该窗口按 **Ctrl + C**。
+3. 如需恢复列表，先关闭游戏和电台，再双击 `restore.cmd`。此版本不配置登录启动。
+
+也可以完全不用命令文件，在解压目录打开 PowerShell 或 Windows 终端，分行运行以下命令。若系统使用 Python 启动器，可将 `python` 换成 `py -3`。
+
+```powershell
+python radio.py --check
+python radio.py --install
+python radio.py
+```
+
+如文档目录不在默认位置，可以在安装时手动指定清单。以下示例路径需要换成你的实际路径。
+
+```powershell
+python radio.py --install --target "D:\Games\Euro Truck Simulator 2\live_streams.sii"
+```
+
+使用 `python radio.py --list` 查看台名，使用 `python radio.py --restore` 恢复自动备份。自定义路径的用户在恢复时也要加上相同的 `--target` 参数。
+
+### Windows 图形版（Windows 10 / 11 x64）
 
 1. 将解压目录放到固定位置，打开 **ETS2Radio.exe**。发布包包含 Python 运行环境，无需另外安装 Python。程序未签名，运行前可在发布页校验下载包。
 2. 如果提示缺少 FFmpeg，可点 **安装 FFmpeg**，确认后通过 WinGet 安装 `Gyan.FFmpeg`。也可从 [FFmpeg 下载页](https://ffmpeg.org/download.html)选择带 MP3 编码器的 Windows 构建，将 `ffmpeg.exe` 放在 `ETS2Radio.exe` 旁，重新打开应用。FFmpeg 未打包分发。
@@ -63,7 +87,7 @@ Mac 按需启动只使用当前用户的 `~/Library/LaunchAgents/io.github.0731s
 | `crossover` | `~/Documents/Euro Truck Simulator 2/live_streams.sii` |
 | `mac` | `~/Library/Application Support/Euro Truck Simulator 2/live_streams.sii` |
 
-若容器未映射到 Mac 的文稿目录，请指定实际使用的 `live_streams.sii`。Windows 版使用“选择文件”按钮。下面各行是 Mac 版可单独使用的示例。
+若容器未映射到 Mac 的文稿目录，请指定实际使用的 `live_streams.sii`。Windows 图形版使用“选择文件”按钮。下面各行是 Mac 版可单独使用的示例。
 
 ```sh
 /bin/sh ./安装电台.command --target crossover

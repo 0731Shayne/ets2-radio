@@ -364,7 +364,8 @@ def game_file(selection):
         "mac": root / "Library/Application Support/Euro Truck Simulator 2" / name,
     }
     if WINDOWS:
-        locations = {"windows": win_folder(5) / "Euro Truck Simulator 2" / name}
+        locations = {} if selection and selection != "windows" else {
+            "windows": win_folder(5) / "Euro Truck Simulator 2" / name}
     if selection in locations:
         path = locations[selection]
     elif selection:
@@ -458,6 +459,8 @@ def update(path, restore=False, log=print):
 
 
 def cli():
+    if WINDOWS and sys.stdout and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="欧卡 2 中文电台 · macOS / Windows")
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--install", action="store_true", help="备份后添加缺失的频道")
@@ -489,6 +492,8 @@ def cli():
 if __name__ == "__main__":
     try:
         cli()
+    except KeyboardInterrupt:
+        print("电台已停止。")
     except (ValueError, RuntimeError, OSError, EOFError, subprocess.SubprocessError) as exc:
         print(f"无法完成操作。请检查依赖、文件或电台是否已在运行。\n{exc}", file=sys.stderr)
         raise SystemExit(1)

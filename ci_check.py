@@ -76,6 +76,44 @@ async def test_encoder():
     print("Local noise to MP3 and disconnect OK", flush=True)
 
 
+def test_windows_terminal(folder):
+    cli = folder / "命令行 ETS2 Radio"
+    cli.mkdir()
+    for f in ("radio.py", "radio.cmd", "install.cmd", "restore.cmd"):
+        shutil.copyfile(ROOT / f, cli / f)
+    assert not list(cli.glob("*.exe"))
+    cmd = [os.environ["COMSPEC"], "/d", "/c", "radio.cmd"]
+    def run(*args):
+        return subprocess.check_output(cmd + list(args), cwd=cli, timeout=20)
+    assert b"38" in run("--check")
+    assert len(run("--list").splitlines()) == 38
+    path = cli / "live_streams.sii"
+    data = b"SiiNunit\r\n{\r\nlive_stream_def : .streams {\r\n stream_data: 0\r\n}\r\n}\r\n"
+    path.write_bytes(data)
+    run("--install", "--target", str(path))
+    run("--install", "--target", str(path))
+    assert path.read_bytes().count(radio.URL) == 38
+    run("--restore", "--target", str(path))
+    assert path.read_bytes() == data
+    proc = subprocess.Popen([sys.executable, "-I", "-B", "radio.py"], cwd=cli,
+                            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    try:
+        for _ in range(12):
+            assert proc.poll() is None
+            try:
+                check_headers()
+                break
+            except ConnectionRefusedError:
+                time.sleep(0.3)
+        else:
+            raise RuntimeError("CLI did not start")
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+        proc.wait(timeout=8)
+    print("Windows terminal ZIP: check, list, custom path, merge twice, restore and 38 endpoints OK")
+
+
 def windows(folder):
     import windows_app as gui
     from ctypes import wintypes
@@ -160,6 +198,7 @@ if __name__ == "__main__":
         test_temporary_list(Path(tmp))
         asyncio.run(asyncio.wait_for(test_encoder(), timeout=20))
         if sys.platform == "win32":
+            test_windows_terminal(Path(tmp))
             windows(Path(tmp))
         elif sys.platform == "darwin":
             mac()
