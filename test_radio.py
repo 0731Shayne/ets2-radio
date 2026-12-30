@@ -21,7 +21,8 @@ indexed = empty.replace(b"# sample", b" stream_data: 1\n" + sample).replace(b"\n
 
 class CatalogTests(unittest.TestCase):
     def test_metadata(self):
-        self.assertEqual(len(streams), 38)
+        self.assertEqual(len(streams), 100)
+        self.assertEqual(len({v[0] for v in streams.values()}), len(streams))
         self.assertEqual(len({v[1] for v in streams.values()}), len(streams))
         for path, (name, url, genre, lang) in streams.items():
             self.assertRegex(path, r"^/[a-z0-9-]+\.mp3$")
@@ -42,6 +43,21 @@ class CatalogTests(unittest.TestCase):
                 self.assertNotIn(b"\n", added.replace(b"\r\n", b""))
             if data == free:
                 self.assertEqual(added.count(b"stream_data[]"), n + 1)
+
+    def test_upgrade_from_v1_1(self):
+        # Include a user's own station and a previously unfavorited local station.
+        old_paths = list(streams)[:38]
+        self.assertEqual(old_paths[-1], "/hubei.mp3")
+        rows = [radio["stream_row"](i, p) for i, p in enumerate(old_paths, 1)]
+        rows[0] = rows[0].replace(b"|128|1", b"|128|0")
+        original = indexed.replace(b"stream_data: 1", b"stream_data: 39")
+        original = original.replace(sample, b"\r\n".join([sample, *rows]))
+        updated, n = merge(original)
+        self.assertEqual(n, 62)
+        self.assertIn(b"stream_data: 101", updated)
+        self.assertIn(b"\r\n".join([sample, *rows]), updated)
+        self.assertEqual(updated.count(radio["URL"]), 100)
+        self.assertEqual(merge(updated), (updated, 0))
 
     def test_partial_and_favorites(self):
         first = radio["stream_row"](0, "/zgzs.mp3").replace(b"|128|1", b"|128|0")

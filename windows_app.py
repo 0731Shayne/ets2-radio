@@ -76,7 +76,7 @@ class App:
         top = tk.Frame(root, bg="#14384c", padx=24, pady=18)
         top.pack(fill="x")
         self.text(top, "欧卡电台", 18, "#ffffff", True).pack(side="left")
-        self.text(top, "38 个频道    ·    Windows", 10, "#a9e8dd").pack(side="right")
+        self.text(top, f"{len(radio.STATIONS)} 个频道    ·    Windows", 10, "#a9e8dd").pack(side="right")
         panel = tk.Frame(root, bg="white", padx=20, pady=18)
         panel.pack(fill="x", padx=16, pady=(16, 0))
         self.text(panel, "游戏电台清单", 11, bold=True).pack(anchor="w")

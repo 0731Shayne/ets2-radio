@@ -36,7 +36,7 @@ def test_temporary_list(folder):
     assert radio.game_file(str(p)) == p
     radio.update(p)
     radio.update(p)
-    assert p.read_bytes().count(radio.URL) == 38
+    assert p.read_bytes().count(radio.URL) == len(radio.STATIONS)
     radio.update(p, True)
     assert p.read_bytes() == data
 
@@ -85,14 +85,14 @@ def test_windows_terminal(folder):
     cmd = [os.environ["COMSPEC"], "/d", "/c", "radio.cmd"]
     def run(*args):
         return subprocess.check_output(cmd + list(args), cwd=cli, timeout=20)
-    assert b"38" in run("--check")
-    assert len(run("--list").splitlines()) == 38
+    assert str(len(radio.STATIONS)).encode() in run("--check")
+    assert len(run("--list").splitlines()) == len(radio.STATIONS)
     path = cli / "live_streams.sii"
     data = b"SiiNunit\r\n{\r\nlive_stream_def : .streams {\r\n stream_data: 0\r\n}\r\n}\r\n"
     path.write_bytes(data)
     run("--install", "--target", str(path))
     run("--install", "--target", str(path))
-    assert path.read_bytes().count(radio.URL) == 38
+    assert path.read_bytes().count(radio.URL) == len(radio.STATIONS)
     run("--restore", "--target", str(path))
     assert path.read_bytes() == data
     proc = subprocess.Popen([sys.executable, "-I", "-B", "radio.py"], cwd=cli,
@@ -111,7 +111,7 @@ def test_windows_terminal(folder):
         if proc.poll() is None:
             proc.terminate()
         proc.wait(timeout=8)
-    print("Windows terminal ZIP: check, list, custom path, merge twice, restore and 38 endpoints OK")
+    print("Windows terminal ZIP: check, list, custom path, merge twice, restore and all endpoints OK")
 
 
 def windows(folder):
