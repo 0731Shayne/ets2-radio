@@ -1,5 +1,7 @@
 # 欧卡电台 · ETS2 Radio
 
+> **本项目内置的 38 个频道均不使用蜻蜓 FM 直播源。** 早期测试时，部分蜻蜓 FM 电台在《欧卡 2》里播放几秒后就会卡住，因此我们选用了[央广网](https://www.cnr.cn/)和[国际在线](https://www.cri.cn/)的公开直播源。
+
 在《欧洲卡车模拟 2》里听新闻、交通和英语广播。保留已有电台和收藏。Mac 版和 Windows 图形版提供自动启动选项，Windows 也可直接运行源码。
 
 **[Windows 终端版 · 无打包 EXE](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-windows-cli.zip)** · **[Windows 图形版 · x64](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-windows-x64.zip)** · **[Mac / CrossOver 下载](https://github.com/0731Shayne/ets2-radio/releases/latest/download/ets2-radio-mac.zip)** · [所有版本](https://github.com/0731Shayne/ets2-radio/releases)
@@ -69,7 +71,7 @@ Mac 按需启动只使用当前用户的 `~/Library/LaunchAgents/io.github.0731s
 | 地方新闻及综合 | 北京新闻广播、北京京津冀之声、上海新闻广播、广东新闻广播、湖南新闻频道、江苏新闻广播、浙江之声、重庆新闻广播、陕西新闻广播、河南新闻广播、福建新闻广播、湖北之声 |
 | 地方交通 | 广东羊城交通广播、深圳交通频率、江苏交通广播、浙江交通之声、山东交通广播、河北交通广播、四川交通广播、陕西交通广播、福建交通广播、安徽交通广播、辽宁交通广播、广西交通广播、海南交通广播、云南交通广播 |
 
-频道来源包括[央广网](https://www.cnr.cn/)和[国际在线](https://www.cri.cn/)的公开直播。频道可能因地区、网络、节目时段或上游地址变化而暂时不可用。请遵守来源平台的使用条款。项目仅提供本机收听工具，未附广播录音，与游戏和电台运营方无隶属关系。
+频道可能因地区、网络、节目时段或上游地址变化而暂时不可用。请遵守来源平台的使用条款。项目仅提供本机收听工具，未附广播录音，与游戏和电台运营方无隶属关系。
 
 ## 工作原理
 
