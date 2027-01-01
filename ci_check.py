@@ -49,7 +49,7 @@ async def test_encoder():
         return "local"
 
     radio.resolve = offline
-    radio.source_command = lambda _: radio.FF + [
+    radio.source_command = lambda _, quick=False: radio.FF + [
         "-f", "lavfi", "-i", "anoisesrc=r=44100:a=0.02:c=pink:s=77", "-t", "22"] + radio.ENC
     server = await asyncio.start_server(lambda r, w: radio.client(r, w, silent), radio.HOST, 0)
     try:
@@ -57,6 +57,7 @@ async def test_encoder():
             r, w = await asyncio.open_connection(*server.sockets[0].getsockname())
             w.write(b"GET /zgzs.mp3 HTTP/1.0\r\n\r\n")
             assert b"200 OK" in await r.readuntil(b"\r\n\r\n")
+            assert await r.readexactly(radio.PRIME * radio.BLOCK) == silent * radio.PRIME
             for _ in range(80):
                 block = await r.readexactly(radio.BLOCK)
                 if block != silent:
@@ -70,7 +71,7 @@ async def test_encoder():
                 if not radio.ACTIVE:
                     break
                 await asyncio.sleep(0.1)
-            assert not radio.ACTIVE
+            assert not radio.ACTIVE and not radio.SERVING
     finally:
         radio.resolve, radio.source_command = orig_resolve, orig_cmd
     print("Local noise to MP3 and disconnect OK", flush=True)

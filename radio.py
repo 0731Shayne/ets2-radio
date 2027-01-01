@@ -188,6 +188,17 @@ ENC = ["-map", "0:a:0", "-vn", "-ac", "2", "-ar", "48000", "-c:a", "libmp3lame",
 # 5 independent MPEG1 Layer III frames at 48 kHz, 128 kbps.
 BLOCK, STEP, START = 1920, 0.120, 100
 ACTIVE = set()
+SERVING = {}
+# Let the decoder see >20 KiB of valid 128k MP3 in the first write.
+PRIME = 11
+TUNE_GRACE = 0.07
+FAST_START = 40       # 4.8 seconds of audio for short live windows
+REFILL = 75           # extra reserve after a dropout
+
+
+def short_window(path):
+    return STATIONS[path][1].startswith(("https://satellitepull.cnr.cn/", "https://sk.cri.cn/"))
+
 
 report = None
 
@@ -207,10 +218,11 @@ def quiet_block():
         raise RuntimeError("无法初始化 MP3 编码器")
     return out
 
-def source_command(url):
+def source_command(url, quick=False):
+    probe = ["-analyzeduration", "750000", "-probesize", "65536"] if quick else []
     # The Windows build uses Schannel. Apple/Homebrew builds use a PEM bundle.
     trust = [] if WINDOWS else ["-ca_file", "/etc/ssl/cert.pem"]
-    return FF + trust + ["-protocol_whitelist", "https,tls,tcp", "-tls_verify", "1",
+    return FF + probe + trust + ["-protocol_whitelist", "https,tls,tcp", "-tls_verify", "1",
                  "-rw_timeout", "12000000",
                  "-live_start_index", "-3", "-i", url] + ENC
 
@@ -230,7 +242,8 @@ async def produce(queue, path, label):
     while True:
         try:
             url = await resolve(path, delay > 1)
-            proc = await aio.create_subprocess_exec(*source_command(url),
+            # On a retry, allow full input probing for unusual streams.
+            proc = await aio.create_subprocess_exec(*source_command(url, short_window(path) and delay == 1),
                         stdout=aio.subprocess.PIPE, stderr=aio.subprocess.DEVNULL, **PROC)
             try:
                 while True:
@@ -239,64 +252,110 @@ async def produce(queue, path, label):
                     delay = 1
             finally:
                 await cleanup(proc)
-        except (OSError, aio.IncompleteReadError, TimeoutError):
-            message(f"{label} 连接中断，{delay} 秒后重试。缓冲耗尽时会暂时静音。")
+        except (OSError, aio.IncompleteReadError, TimeoutError) as err:
+            detail = ("读取直播流超时" if isinstance(err, TimeoutError)
+                      else "上游音频中断" if isinstance(err, aio.IncompleteReadError)
+                      else "直播目录或转码器不可用")
+            message(f"{label} {detail}，{delay} 秒后重试。缓冲耗尽时会暂时静音。")
             await aio.sleep(delay)
             delay = min(15, delay * 2)
 
-async def relay(writer, silence, path):
+def make_room():
+    # FMOD may open the next station before the previous writer's next 120 ms tick.
+    # Only reclaim a closing connection, never evict a healthy reader.
+    if len(SERVING) < 4:
+        return True
+    for task, (previous, stream) in tuple(SERVING.items()):
+        if previous.at_eof() or stream.is_closing():
+            SERVING.pop(task, None)
+            stream.close()
+    return len(SERVING) < 4
+
+
+async def relay(writer, silence, path, started):
     label = STATIONS[path][0]
     queue = aio.Queue(250)
-    source = aio.create_task(produce(queue, path, label))
+    slot = aio.current_task()
+    source = None
+    ever_played = False
+    playing = False
+    threshold = FAST_START if short_window(path) else START
+    next_report = started + 4
     try:
-        playing = False
-        # A small initial burst lets the player fill its own input buffer.
-        writer.write(silence * 8)
+        # Avoid launching FFmpeg for a connection abandoned during rapid tuning.
+        await aio.sleep(TUNE_GRACE)
+        if slot not in SERVING or writer.is_closing():
+            return
+        source = aio.create_task(produce(queue, path, label))
         due = time.monotonic()
-        while True:
-            if not playing and queue.qsize() >= START:
+        while slot in SERVING:
+            if source.done():
+                await source
+                return
+            now = time.monotonic()
+            if not playing and queue.qsize() >= threshold:
                 playing = True
-                message(f"缓冲就绪，正在发送 {label}。")
+                verb = "恢复发送" if ever_played else "开始发送"
+                ever_played = True
+                message(f"{label} {verb}，已连接 {now-started:.1f} 秒，缓冲 {queue.qsize()*STEP:.1f} 秒。")
             if playing and queue.empty():
                 playing = False
-                message(f"{label} 正在重新缓冲，暂时静音。")
+                threshold = REFILL if short_window(path) else START
+                next_report = now + 5
+                message(f"{label} 缓冲耗尽，正重新缓冲。")
+            if not playing and now >= next_report:
+                message(f"{label} 仍在等待音频，已缓冲 {queue.qsize()*STEP:.1f}/{threshold*STEP:.1f} 秒。")
+                next_report = now + 8
             writer.write(queue.get_nowait() if playing else silence)
             await aio.wait_for(writer.drain(), 5)
             due = max(due + STEP, time.monotonic())
             await aio.sleep(max(0, due - time.monotonic()))
     finally:
-        source.cancel()
-        with contextlib.suppress(aio.CancelledError):
-            await source
+        # Release the client before waiting for a possibly slow FFmpeg shutdown.
+        SERVING.pop(slot, None)
+        writer.close()
+        if source is not None:
+            source.cancel()
+        note = "已发出音频" if ever_played else "尚未发出节目音频"
+        message(f"{label} 本机连接结束，持续 {time.monotonic()-started:.1f} 秒，{note}。")
+        if source is not None:
+            with contextlib.suppress(aio.CancelledError):
+                await source
+
 
 async def client(reader, writer, silence):
     task = aio.current_task()
     ACTIVE.add(task)
-    listening = False
     try:
         header = await aio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
         first = header.split(b"\r\n", 1)[0].decode("ascii", "ignore").split()
         path = first[1].split("?", 1)[0] if len(first) == 3 else ""
         if len(first) != 3 or first[0] not in ("HEAD", "GET") or path not in STATIONS:
             writer.write(b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
-        elif len(ACTIVE) > 4:
+        elif first[0] == "GET" and not make_room():
             writer.write(b"HTTP/1.0 503 Busy\r\nContent-Length: 0\r\n\r\n")
+            message(f"{STATIONS[path][0]} 未连接，已有四路播放连接。")
         else:
-            writer.write(b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n"
-                         b"Cache-Control: no-store\r\nicy-br: 128\r\nConnection: close\r\n\r\n")
-            await writer.drain()
-            if first[0] == "GET":
-                listening = True
+            response = (b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n"
+                        b"Cache-Control: no-store\r\nicy-br: 128\r\nConnection: close\r\n\r\n")
+            if first[0] == "HEAD":
+                writer.write(response)
+            else:
+                started = time.monotonic()
+                SERVING[task] = (reader, writer)
+                # Send the headers and valid MP3 frames together, before opening an upstream.
+                writer.write(response + silence * PRIME)
                 message(f"正在连接 {STATIONS[path][0]}。")
-                await relay(writer, silence, path)
+                await relay(writer, silence, path, started)
+                return
         await writer.drain()
     except (OSError, TimeoutError, aio.IncompleteReadError, aio.LimitOverrunError):
         pass
     finally:
+        SERVING.pop(task, None)
         writer.close()
         ACTIVE.discard(task)
-        if listening:
-            message("播放器已断开，可以重新选台。")
+
 
 def activated_socket():
     """Adopt exactly the named loopback listener provided by macOS launchd."""
@@ -338,9 +397,9 @@ async def main(activated=False, closing=None, ready=None, idle_seconds=45):
         async with server:
             if ready:
                 ready()
-            message(f"电台已就绪，共 {len(STATIONS)} 个频道。")
+            message(f"电台已就绪，共 {len(STATIONS)} 个频道（快速起播版）。")
             if not activated and closing is None:
-                print("请保持此窗口打开。选台后会联网缓冲，网络中断时会重试。")
+                print("请保持此窗口打开。选台后请等待“开始发送”。只在收听时联网，网络中断时会重试。")
                 for path, (label, _, _, _) in STATIONS.items():
                     print(f"  {label}  http://{HOST}:{PORT}{path}")
                 print("停止收听后按 Control+C 退出。", flush=True)

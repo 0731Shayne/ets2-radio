@@ -112,11 +112,88 @@ class Writer:
     async def drain(self):
         pass
 
+    def is_closing(self):
+        return self.closed
+
     def close(self):
         self.closed = True
 
 
 class RelayTests(unittest.IsolatedAsyncioTestCase):
+    def test_fast_probe_has_fallback(self):
+        fast = ctx["short_window"]
+        self.assertEqual(sum(map(fast, streams)), 91)
+        self.assertTrue(fast("/bj-news.mp3"))
+        self.assertTrue(fast("/cgtn.mp3"))
+        self.assertFalse(fast("/zgzs.mp3"))
+        url = streams["/bj-news.mp3"][1]
+        for windows in (False, True):
+            with patch.dict(ctx, WINDOWS=windows):
+                for quick in (False, True):
+                    command = ctx["source_command"](url, quick)
+                    self.assertEqual("-probesize" in command, quick)
+                    self.assertEqual("-analyzeduration" in command, quick)
+                    self.assertEqual("-ca_file" in command, not windows)
+                    self.assertEqual(command[command.index("-tls_verify") + 1], "1")
+                    self.assertEqual(command[command.index("-i") + 1], url)
+
+    async def test_reclaim_closed_connections_only(self):
+        slots = {i: (asyncio.StreamReader(), Writer()) for i in range(4)}
+        with patch.dict(ctx, SERVING=slots):
+            self.assertFalse(ctx["make_room"]())
+            self.assertFalse(any(w.closed for _, w in slots.values()))
+            reader, writer = slots[1]
+            reader.feed_eof()
+            self.assertTrue(ctx["make_room"]())
+            self.assertTrue(writer.closed)
+            self.assertEqual(set(slots), {0, 2, 3})
+
+    async def test_closed_during_tune_does_not_start_encoder(self):
+        reader, writer = asyncio.StreamReader(), Writer()
+        reader.feed_data(b"GET /bj-news.mp3 HTTP/1.0\r\n\r\n")
+        def abandoned(msg):
+            writer.close()
+        with patch.dict(ctx, TUNE_GRACE=0, message=abandoned, produce=None):
+            await ctx["client"](reader, writer, b"_")
+        self.assertFalse(ctx["SERVING"])
+        self.assertFalse(ctx["ACTIVE"])
+
+    async def test_initial_and_refill_thresholds(self):
+        # Feed exactly one block less than each threshold, then add the last block.
+        for path, start, refill in (("/bj-news.mp3", 40, 75), ("/zgzs.mp3", 100, 100)):
+            reader, writer = asyncio.StreamReader(), Writer()
+            reader.feed_data(f"GET {path} HTTP/1.0\r\n\r\n".encode())
+            ready = asyncio.Future()
+            async def fake(queue, path, name):
+                ready.set_result(queue)
+                await asyncio.Event().wait()
+            async def until(predicate):
+                for _ in range(2000):
+                    if predicate():
+                        return
+                    await asyncio.sleep(0)
+                self.fail("relay stopped responding")
+            with patch.dict(ctx, STEP=0, TUNE_GRACE=0, message=lambda s: None, produce=fake):
+                task = asyncio.create_task(ctx["client"](reader, writer, b"_"))
+                try:
+                    q = await asyncio.wait_for(ready, 2)
+                    for n in (start, refill):
+                        for _ in range(n - 1):
+                            q.put_nowait(b"X")
+                        before = len(writer.messages)
+                        await until(lambda: len(writer.messages) >= before + 2)
+                        self.assertEqual(q.qsize(), n - 1)
+                        self.assertEqual(writer.messages[-1], b"_")
+                        q.put_nowait(b"X")
+                        await until(lambda: q.empty() and writer.messages[-1] == b"_")
+                        self.assertEqual(writer.messages[-n-1:-1], [b"X"] * n)
+                finally:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
+            self.assertFalse(ctx["SERVING"])
+            self.assertFalse(ctx["ACTIVE"])
+
     async def test_only_listened_streams(self):
         heard = []
         quiet = b"\x00" * ctx["BLOCK"]
@@ -126,7 +203,7 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
             for _ in range(ctx["START"]):
                 queue.put_nowait(audio)
             await asyncio.Event().wait()
-        with patch.dict(ctx, produce=fake, STEP=0, message=lambda s: None):
+        with patch.dict(ctx, produce=fake, STEP=0, TUNE_GRACE=0, message=lambda s: None):
             for method, path, expected in [("GET", "/invalid", 404), ("POST", "/zgzs.mp3", 404)] + [
                 (m, p, 200) for p in streams for m in ("HEAD", "GET")
             ]:
@@ -141,10 +218,14 @@ class RelayTests(unittest.IsolatedAsyncioTestCase):
                     task.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
                         await task
+                    self.assertEqual(w.messages[0].partition(b"\r\n\r\n")[2], quiet * ctx["PRIME"])
                     self.assertEqual(w.messages.count(audio), ctx["START"])
                     self.assertEqual(w.messages[-1], quiet)
                 else:
                     await task
+                    self.assertEqual(len(w.messages), 1)
+                    self.assertTrue(w.messages[0].endswith(b"\r\n\r\n"))
+                self.assertFalse(ctx["SERVING"])
                 self.assertTrue(w.closed)
                 self.assertIn(str(expected).encode(), w.messages[0])
                 self.assertFalse(ctx["ACTIVE"])
